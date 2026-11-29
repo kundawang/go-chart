@@ -44,6 +44,27 @@ Stacked Bar:
 
 The code for this chart can be found in `examples/stacked_bar/main.go`.
 
+Quantile-Quantile (Q-Q):
+
+`chart.QQChart` compares two samples by pairing their quantiles and drawing the
+pairs as a scatter against the equality reference line `y = x`, with labeled
+axes. Tail differences that averages hide show up as points leaving the
+diagonal. The samples need not be the same length.
+
+```go
+graph := chart.QQChart{
+    XValues: []float64{1, 2, 3},
+    YValues: []float64{2, 4, 6},
+}
+```
+
+The pairing rule is fixed and applied to both samples: non-finite values are
+dropped, each sample is sorted with duplicates preserved, and both are queried
+at the Hazen probabilities `(k + 0.5) / N` for `N` = the larger sample size
+(`chart.ComputeQQPoints`). Ties and unequal lengths are therefore handled the
+same way on every run. A `*chart.QQSeries` can also be added to a plain
+`chart.Chart` alongside `*chart.QQReferenceSeries` for full control.
+
 # Code Examples
 
 Actual chart configurations and examples can be found in the `./examples/` directory. They are simple CLI programs that write to `output.png` (they are also updated with `go generate`.
