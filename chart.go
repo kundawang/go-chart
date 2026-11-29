@@ -30,6 +30,18 @@ type Chart struct {
 	Font        *truetype.Font
 	defaultFont *truetype.Font
 
+	// LineDecimation optionally thins every dense line series before it is
+	// converted to renderer commands. Per-series styles take precedence; the
+	// zero value keeps all historical rendering unchanged.
+	LineDecimation LineDecimation
+	// Decimation is an alias for LineDecimation.
+	Decimation LineDecimation
+	// DecimateLines, Decimate and Downsample enable line decimation for every
+	// series with default settings.
+	DecimateLines bool
+	Decimate      bool
+	Downsample    bool
+
 	Series   []Series
 	Elements []Renderable
 
@@ -206,8 +218,15 @@ func (c Chart) getRanges() (xrange, yrange, yrangeAlt Range) {
 				}
 			} else if vp, isValuesProvider := s.(ValuesProvider); isValuesProvider {
 				seriesLength := vp.Len()
+				decimating := c.GetLineDecimation().IsEnabled() || s.GetStyle().ShouldDecimateLines()
 				for index := 0; index < seriesLength; index++ {
 					vx, vy := vp.GetValues(index)
+
+					// When decimation is enabled missing samples are gaps,
+					// not extrema; they must not widen or distort the axis.
+					if decimating && (IsMissingValue(vx) || IsMissingValue(vy)) {
+						continue
+					}
 
 					minx = math.Min(minx, vx)
 					maxx = math.Max(maxx, vx)
@@ -531,12 +550,22 @@ func (c Chart) styleDefaultsCanvas() Style {
 
 func (c Chart) styleDefaultsSeries(seriesIndex int) Style {
 	return Style{
-		DotColor:    c.GetColorPalette().GetSeriesColor(seriesIndex),
-		StrokeColor: c.GetColorPalette().GetSeriesColor(seriesIndex),
-		StrokeWidth: DefaultSeriesLineWidth,
-		Font:        c.GetFont(),
-		FontSize:    DefaultFontSize,
+		DotColor:       c.GetColorPalette().GetSeriesColor(seriesIndex),
+		StrokeColor:    c.GetColorPalette().GetSeriesColor(seriesIndex),
+		StrokeWidth:    DefaultSeriesLineWidth,
+		Font:           c.GetFont(),
+		FontSize:       DefaultFontSize,
+		LineDecimation: c.GetLineDecimation(),
 	}
+}
+
+// GetLineDecimation returns the chart-wide decimation options.
+func (c Chart) GetLineDecimation() LineDecimation {
+	decimation := c.LineDecimation.Coalesce(c.Decimation)
+	if c.DecimateLines || c.Decimate || c.Downsample {
+		decimation.Enabled = true
+	}
+	return decimation
 }
 
 func (c Chart) styleDefaultsAxes() Style {

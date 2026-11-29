@@ -52,6 +52,20 @@ type Style struct {
 	StrokeColor     drawing.Color
 	StrokeDashArray []float64
 
+	// LineDecimation optionally thins dense line series before they are
+	// converted to renderer commands. The zero value leaves the series
+	// untouched, so existing output is unchanged.
+	LineDecimation LineDecimation
+
+	// Decimation is an alias for LineDecimation.
+	Decimation LineDecimation
+
+	// DecimateLines, Decimate and Downsample are boolean aliases that enable
+	// LineDecimation with default settings.
+	DecimateLines bool
+	Decimate      bool
+	Downsample    bool
+
 	DotColor drawing.Color
 	DotWidth float64
 
@@ -82,7 +96,8 @@ func (s Style) IsZero() bool {
 		s.FontColor.IsZero() &&
 		s.FontSize == 0 &&
 		s.Font == nil &&
-		s.ClassName == ""
+		s.ClassName == "" &&
+		s.GetLineDecimation().IsZero()
 }
 
 // String returns a text representation of the style.
@@ -347,6 +362,26 @@ func (s Style) GetTextRotationDegrees(defaults ...float64) float64 {
 	return s.TextRotationDegrees
 }
 
+// GetLineDecimation returns the coalesced line decimation options.
+func (s Style) GetLineDecimation() LineDecimation {
+	decimation := s.LineDecimation.Coalesce(s.Decimation)
+	if s.DecimateLines || s.Decimate || s.Downsample {
+		decimation.Enabled = true
+	}
+	return decimation
+}
+
+// WithLineDecimation returns a copy of the style with decimation enabled.
+func (s Style) WithLineDecimation(options LineDecimation) Style {
+	s.LineDecimation = options
+	return s
+}
+
+// ShouldDecimateLines returns if the style enables line decimation.
+func (s Style) ShouldDecimateLines() bool {
+	return s.GetLineDecimation().IsEnabled()
+}
+
 // WriteToRenderer passes the style's options to a renderer.
 func (s Style) WriteToRenderer(r Renderer) {
 	r.SetClassName(s.GetClassName())
@@ -388,6 +423,9 @@ func (s Style) InheritFrom(defaults Style) (final Style) {
 	final.StrokeColor = s.GetStrokeColor(defaults.StrokeColor)
 	final.StrokeWidth = s.GetStrokeWidth(defaults.StrokeWidth)
 	final.StrokeDashArray = s.GetStrokeDashArray(defaults.StrokeDashArray)
+
+	final.LineDecimation = s.GetLineDecimation().Coalesce(defaults.GetLineDecimation())
+	final.Decimation = LineDecimation{}
 
 	final.DotColor = s.GetDotColor(defaults.DotColor)
 	final.DotWidth = s.GetDotWidth(defaults.DotWidth)

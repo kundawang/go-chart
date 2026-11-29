@@ -17,6 +17,11 @@ func (d draw) LineSeries(r Renderer, canvasBox Box, xrange, yrange Range, style 
 		return
 	}
 
+	if decimation := style.GetLineDecimation(); decimation.ShouldDecimate(vs.Len()) {
+		d.lineSeriesDecimated(r, canvasBox, xrange, yrange, style, vs, decimation)
+		return
+	}
+
 	cb := canvasBox.Bottom
 	cl := canvasBox.Left
 
@@ -80,6 +85,86 @@ func (d draw) LineSeries(r Renderer, canvasBox Box, xrange, yrange Range, style 
 
 			r.Circle(dotWidth, x, y)
 			r.FillStroke()
+		}
+	}
+}
+
+// lineSeriesDecimated draws a line series after reducing it to the points that
+// are visually relevant at the final canvas size.
+//
+// Each gap-separated segment is drawn with its own MoveTo, so missing values
+// never connect across the gap. Dots (when enabled) are only drawn for the
+// retained vertices.
+func (d draw) lineSeriesDecimated(r Renderer, canvasBox Box, xrange, yrange Range, style Style, vs ValuesProvider, decimation LineDecimation) {
+	segments := DecimateLineSeriesWithYRange(vs, xrange, yrange, canvasBox, decimation)
+	if len(segments) == 0 {
+		return
+	}
+
+	cb := canvasBox.Bottom
+	cl := canvasBox.Left
+
+	yv0 := yrange.Translate(0)
+
+	if style.ShouldDrawStroke() && style.ShouldDrawFill() {
+		style.GetFillOptions().WriteDrawingOptionsToRenderer(r)
+		for _, segment := range segments {
+			if len(segment) == 0 {
+				continue
+			}
+			x0 := cl + xrange.Translate(segment[0].X)
+			y0 := cb - yrange.Translate(segment[0].Y)
+			r.MoveTo(x0, y0)
+			for _, point := range segment[1:] {
+				r.LineTo(cl+xrange.Translate(point.X), cb-yrange.Translate(point.Y))
+			}
+			last := segment[len(segment)-1]
+			r.LineTo(cl+xrange.Translate(last.X), MinInt(cb, cb-yv0))
+			r.LineTo(x0, MinInt(cb, cb-yv0))
+			r.LineTo(x0, y0)
+			r.Fill()
+		}
+	}
+
+	if style.ShouldDrawStroke() {
+		style.GetStrokeOptions().WriteDrawingOptionsToRenderer(r)
+		for _, segment := range segments {
+			if len(segment) == 0 {
+				continue
+			}
+			r.MoveTo(cl+xrange.Translate(segment[0].X), cb-yrange.Translate(segment[0].Y))
+			for _, point := range segment[1:] {
+				r.LineTo(cl+xrange.Translate(point.X), cb-yrange.Translate(point.Y))
+			}
+		}
+		r.Stroke()
+	}
+
+	if style.ShouldDrawDot() {
+		defaultDotWidth := style.GetDotWidth()
+
+		style.GetDotOptions().WriteDrawingOptionsToRenderer(r)
+		for _, segment := range segments {
+			for _, point := range segment {
+				vx, vy := point.X, point.Y
+				x := cl + xrange.Translate(vx)
+				y := cb - yrange.Translate(vy)
+
+				dotWidth := defaultDotWidth
+				if style.DotWidthProvider != nil {
+					dotWidth = style.DotWidthProvider(xrange, yrange, point.Index, vx, vy)
+				}
+
+				if style.DotColorProvider != nil {
+					dotColor := style.DotColorProvider(xrange, yrange, point.Index, vx, vy)
+
+					r.SetFillColor(dotColor)
+					r.SetStrokeColor(dotColor)
+				}
+
+				r.Circle(dotWidth, x, y)
+				r.FillStroke()
+			}
 		}
 	}
 }
