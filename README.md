@@ -44,6 +44,18 @@ Stacked Bar:
 
 The code for this chart can be found in `examples/stacked_bar/main.go`.
 
+Network Graph:
+
+![](https://raw.githubusercontent.com/wcharczuk/go-chart/master/_images/network_graph.png)
+
+The code for this chart can be found in `examples/network_graph/main.go`.
+
+`NetworkGraph` draws a node-link diagram with a deterministic, bounded force-directed
+layout. Nodes can be pinned by setting `Fixed` and normalized `X`/`Y`; the same `Seed`
+and inputs always yield the same coordinates, and the layout stops after `Iterations`
+or once no node moves further than `Epsilon`. It handles isolated nodes, self loops,
+duplicate edges, multiple connected components and invalid endpoints explicitly.
+
 # Code Examples
 
 Actual chart configurations and examples can be found in the `./examples/` directory. They are simple CLI programs that write to `output.png` (they are also updated with `go generate`.
