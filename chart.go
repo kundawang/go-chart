@@ -183,6 +183,31 @@ func (c Chart) getRanges() (xrange, yrange, yrangeAlt Range) {
 	for _, s := range c.Series {
 		if !s.GetStyle().Hidden {
 			seriesAxis := s.GetYAxis()
+			rangeHandled := false
+			if rbp, isRangeBoundsProvider := s.(RangeBoundsProvider); isRangeBoundsProvider {
+				// Range bounds providers (for example the covariance ellipse)
+				// contribute extents that are not otherwise visible through
+				// ValuesProvider, such as the full outline of an ellipse. Their
+				// contract is to already cover everything the series draws, so
+				// they replace the per-value scan below for this series.
+				if rbx0, rby0, rbx1, rby1, ok := rbp.GetRangeBounds(); ok {
+					minx = math.Min(minx, rbx0)
+					maxx = math.Max(maxx, rbx1)
+
+					if seriesAxis == YAxisPrimary {
+						miny = math.Min(miny, rby0)
+						maxy = math.Max(maxy, rby1)
+					} else if seriesAxis == YAxisSecondary {
+						minya = math.Min(minya, rby0)
+						maxya = math.Max(maxya, rby1)
+						seriesMappedToSecondaryAxis = true
+					}
+					rangeHandled = true
+				}
+			}
+			if rangeHandled {
+				continue
+			}
 			if bvp, isBoundedValuesProvider := s.(BoundedValuesProvider); isBoundedValuesProvider {
 				seriesLength := bvp.Len()
 				for index := 0; index < seriesLength; index++ {

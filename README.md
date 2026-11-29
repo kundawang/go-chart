@@ -44,6 +44,45 @@ Stacked Bar:
 
 The code for this chart can be found in `examples/stacked_bar/main.go`.
 
+# Covariance Ellipse
+
+`chart.CovarianceEllipseSeries` draws the covariance ellipse of a two
+dimensional sample on top of a normal XY chart. The ellipse is centered on the
+sample mean, its semi-axes are `scale * sqrt(covariance eigenvalues)`, and its
+rotation follows the principal (major) axis. The major and minor axes are drawn
+through the center and the outline is traced as a closed polygon.
+
+```golang
+graph := chart.Chart{
+    Series: []chart.Series{
+        chart.ContinuousSeries{
+            Style:   chart.Style{StrokeWidth: chart.Disabled, DotWidth: 4, DotColor: chart.ColorBlue},
+            XValues: xValues,
+            YValues: yValues,
+        },
+        chart.CovarianceEllipseSeries{
+            Style:   chart.Style{StrokeColor: chart.ColorRed, FillColor: chart.ColorRed.WithAlpha(32)},
+            XValues: xValues,
+            YValues: yValues,
+            Scale:   2.0, // the 2-sigma ellipse
+        },
+    },
+}
+```
+
+The sample can be supplied as `XValues`/`YValues`, `Samples`/`Points`
+(`[]chart.CovariancePoint`), `Values` (`[]chart.Value2`), or an `InnerSeries`
+values provider. NaN and infinite pairs are ignored; a single point renders as a
+dot, identical or collinear points render as a segment, and the ellipse is
+projected through the same x and y ranges as every other series, so
+non-uniform (non-square) axes are handled correctly. The chart's automatic
+ranges grow to contain the whole ellipse without changing any other series.
+
+The standalone helpers `chart.ComputeCovarianceEllipse`,
+`chart.CovarianceEllipseForValues` and `chart.CovarianceMeanAndCovariance`
+expose the same math. The code for the chart above can be found in
+`examples/covariance_ellipse/main.go`.
+
 # Code Examples
 
 Actual chart configurations and examples can be found in the `./examples/` directory. They are simple CLI programs that write to `output.png` (they are also updated with `go generate`.
